@@ -46,6 +46,16 @@ typedef struct _ClientData
   jmp_buf
     error_recovery;
 
+  struct jpeg_compress_struct
+    compress_info;
+
+  struct jpeg_decompress_struct
+    decompress_info;
+
+  struct jpeg_error_mgr
+    compress_error,
+    decompress_error;
+
   JSAMPARRAY
     buffer;
 
@@ -158,7 +168,7 @@ static inline boolean FillInputBuffer(j_decompress_ptr decompress_info)
   else if (source->reader != (CustomStreamHandler) NULL)
     bytes_in_buffer = source->reader(source->buffer, MaxBufferExtent, (void *) NULL);
   if (bytes_in_buffer < 0)
-    return FALSE;
+    ERREXIT(decompress_info, JERR_FILE_READ);
   source->manager.bytes_in_buffer = (size_t) bytes_in_buffer;
   if (source->manager.bytes_in_buffer == 0)
   {
@@ -215,7 +225,7 @@ static SourceManager *CreateSourceManager(j_decompress_ptr decompress_info)
   SourceManager
     *source;
 
-  source = (SourceManager *) (*decompress_info->mem->alloc_small)((j_common_ptr) decompress_info, JPOOL_IMAGE, sizeof(SourceManager));
+  source = (SourceManager *) (*decompress_info->mem->alloc_small)((j_common_ptr) decompress_info, JPOOL_PERMANENT, sizeof(SourceManager));
   if (source != (SourceManager *) NULL)
   {
     source->buffer = (JOCTET *) (*decompress_info->mem->alloc_small)((j_common_ptr) decompress_info, JPOOL_IMAGE, MaxBufferExtent * sizeof(JOCTET));
@@ -490,15 +500,6 @@ static boolean ReadJpeg(j_decompress_ptr decompress_info, ClientData *client_dat
   SourceManager
     *source;
 
-  source = (SourceManager *) NULL;
-
-  if (setjmp(client_data->error_recovery) != 0)
-  {
-    if (source != (SourceManager *) NULL)
-      CloseSourceFile(source);
-    return FALSE;
-  }
-
   jpeg_create_decompress(decompress_info);
   source = CreateSourceManager(decompress_info);
   if (source == (SourceManager *) NULL)
@@ -625,7 +626,7 @@ static inline DestinationManager *CreateDestinationManager(j_compress_ptr compre
     *destination;
 
   destination = (DestinationManager *) NULL;
-  compress_info->dest = (struct jpeg_destination_mgr *) (*compress_info->mem->alloc_small)((j_common_ptr) compress_info, JPOOL_IMAGE, sizeof(DestinationManager));
+  compress_info->dest = (struct jpeg_destination_mgr *) (*compress_info->mem->alloc_small)((j_common_ptr) compress_info, JPOOL_PERMANENT, sizeof(DestinationManager));
   if (compress_info->dest != (struct jpeg_destination_mgr *) NULL)
   {
     destination = (DestinationManager *) compress_info->dest;
@@ -709,47 +710,22 @@ static void WriteCoefficients(j_decompress_ptr decompress_info, j_compress_ptr c
   WriteMarkers(compress_info, client_data);
 }
 
-static boolean WriteJpeg(j_decompress_ptr decompress_info, ClientData *client_data)
+static boolean WriteJpeg(j_decompress_ptr decompress_info, j_compress_ptr compress_info, ClientData *client_data)
 {
   DestinationManager
     *destination;
 
-  struct jpeg_compress_struct
-    compress_info;
-
-  struct jpeg_error_mgr
-    jpeg_error;
-
-  destination = (DestinationManager *) NULL;
-  if (setjmp(client_data->error_recovery) != 0)
-  {
-    if (destination != (DestinationManager *) NULL)
-      CloseDestinationFile(destination);
-    jpeg_destroy_compress(&compress_info);
-    return FALSE;
-  }
-
-  (void) memset(&compress_info, 0, sizeof(compress_info));
-  compress_info.err = jpeg_std_error(&jpeg_error);
-  compress_info.err->emit_message = (void (*)(j_common_ptr, int)) JpegWarningHandler;
-  compress_info.err->error_exit = (void (*)(j_common_ptr)) JpegErrorHandler;
-  compress_info.client_data = (void *) client_data;
-
-  jpeg_create_compress(&compress_info);
-  destination = CreateDestinationManager(&compress_info);
+  jpeg_create_compress(compress_info);
+  destination = CreateDestinationManager(compress_info);
   if (destination == (DestinationManager *) NULL)
-  {
-    jpeg_destroy_compress(&compress_info);
     return FALSE;
-  }
 
   if (client_data->height != 0)
-    CompressJpeg(decompress_info, &compress_info, client_data);
+    CompressJpeg(decompress_info, compress_info, client_data);
   else
-    WriteCoefficients(decompress_info, &compress_info, client_data);
+    WriteCoefficients(decompress_info, compress_info, client_data);
 
-  jpeg_finish_compress(&compress_info);
-  jpeg_destroy_compress(&compress_info);
+  jpeg_finish_compress(compress_info);
 
   return TRUE;
 }
@@ -790,40 +766,43 @@ static void JpegThrowException(ClientData *client_data, ExceptionInfo *exception
 
 static void JpegOptimizer_Compress(ClientData *client_data, const MagickBooleanType progressive, const MagickBooleanType lossless, const size_t quality, ExceptionInfo *exception)
 {
-  struct jpeg_decompress_struct
+  j_decompress_ptr
     decompress_info;
 
-  struct jpeg_error_mgr
-    jpeg_error;
+  j_compress_ptr
+    compress_info;
 
   client_data->progressive = (boolean) (progressive != MagickFalse ? TRUE : FALSE);
   client_data->lossless = (boolean) (lossless != MagickFalse ? TRUE : FALSE);
   client_data->quality = quality;
 
-  (void) memset(&decompress_info, 0, sizeof(decompress_info));
-  decompress_info.err = jpeg_std_error(&jpeg_error);
-  decompress_info.err->emit_message = (void (*)(j_common_ptr, int)) JpegWarningHandler;
-  decompress_info.err->error_exit = (void (*)(j_common_ptr)) JpegErrorHandler;
-  decompress_info.client_data = (void *) client_data;
+  decompress_info = &client_data->decompress_info;
+  decompress_info->err = jpeg_std_error(&client_data->decompress_error);
+  decompress_info->err->emit_message = (void (*)(j_common_ptr, int)) JpegWarningHandler;
+  decompress_info->err->error_exit = (void (*)(j_common_ptr)) JpegErrorHandler;
+  decompress_info->client_data = (void *) client_data;
 
-  if (ReadJpeg(&decompress_info, client_data) == FALSE)
-  {
-    jpeg_destroy_decompress(&decompress_info);
+  compress_info = &client_data->compress_info;
+  compress_info->err = jpeg_std_error(&client_data->compress_error);
+  compress_info->err->emit_message = (void (*)(j_common_ptr, int)) JpegWarningHandler;
+  compress_info->err->error_exit = (void (*)(j_common_ptr)) JpegErrorHandler;
+  compress_info->client_data = (void *) client_data;
+
+  if (setjmp(client_data->error_recovery) != 0)
+    JpegThrowException(client_data, exception, "Unable to compress the jpeg image.");
+  else if (ReadJpeg(decompress_info, client_data) == FALSE)
     JpegThrowException(client_data, exception, "Unable to read the jpeg image.");
-    TerminateClientData(client_data);
-    return;
-  }
-
-  if (WriteJpeg(&decompress_info, client_data) == FALSE)
-  {
-    jpeg_destroy_decompress(&decompress_info);
+  else if (WriteJpeg(decompress_info, compress_info, client_data) == FALSE)
     JpegThrowException(client_data, exception, "Unable to write the jpeg image.");
-    TerminateClientData(client_data);
-    return;
-  }
+  else
+    jpeg_finish_decompress(decompress_info);
 
-  jpeg_finish_decompress(&decompress_info);
-  jpeg_destroy_decompress(&decompress_info);
+  if (decompress_info->src != (struct jpeg_source_mgr *) NULL)
+    CloseSourceFile((SourceManager *) decompress_info->src);
+  if (compress_info->dest != (struct jpeg_destination_mgr *) NULL)
+    CloseDestinationFile((DestinationManager *) compress_info->dest);
+  jpeg_destroy_compress(compress_info);
+  jpeg_destroy_decompress(decompress_info);
   TerminateClientData(client_data);
 }
 
