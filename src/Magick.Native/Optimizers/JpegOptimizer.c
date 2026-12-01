@@ -525,6 +525,7 @@ static boolean ReadJpeg(j_decompress_ptr decompress_info, ClientData *client_dat
       require reading the scanlines.
   */
   if ((client_data->lossless == FALSE) &&
+      (decompress_info->num_components == 3) &&
       (decompress_info->comp_info[0].h_samp_factor == 1) &&
       (decompress_info->comp_info[0].v_samp_factor == 1) &&
       (decompress_info->comp_info[1].h_samp_factor == 1) &&
