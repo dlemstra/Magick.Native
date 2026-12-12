@@ -26,9 +26,9 @@ static inline PixelWand *PixelWand_Create(const PixelInfo *input)
   pixel_wand = NewPixelWand();
   if (pixel_wand != (PixelWand *) NULL && color.colorspace == CMYKColorspace)
   {
-    color.red = ((MagickRealType) QuantumRange - color.red - color.black) / ((MagickRealType) QuantumRange - color.black);
-    color.green = ((MagickRealType) QuantumRange - color.green - color.black) / ((MagickRealType) QuantumRange - color.black);
-    color.blue = ((MagickRealType) QuantumRange - color.blue - color.black) / ((MagickRealType) QuantumRange - color.black);
+    color.red = (MagickRealType) QuantumRange * ((MagickRealType) QuantumRange - color.red - color.black) / ((MagickRealType) QuantumRange - color.black);
+    color.green = (MagickRealType) QuantumRange * ((MagickRealType) QuantumRange - color.green - color.black) / ((MagickRealType) QuantumRange - color.black);
+    color.blue = (MagickRealType) QuantumRange * ((MagickRealType) QuantumRange - color.blue - color.black) / ((MagickRealType) QuantumRange - color.black);
   }
 
   PixelSetPixelColor(pixel_wand, &color);
