@@ -114,7 +114,7 @@ endif()
 set_target_properties(${LIBRARY_NAME} PROPERTIES LINKER_LANGUAGE CXX)
 
 if (PLATFORM STREQUAL "LINUX")
-    set_property(TARGET ${LIBRARY_NAME} APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-z,relro,-z,now")
+    target_link_options(${LIBRARY_NAME} PRIVATE "LINKER:-z,relro,-z,now")
 endif()
 
 target_link_libraries(
