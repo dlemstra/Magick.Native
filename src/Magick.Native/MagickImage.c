@@ -1527,6 +1527,17 @@ MAGICK_NATIVE_EXPORT void MagickImage_Grayscale(Image *instance, const size_t me
   MAGICK_NATIVE_SET_EXCEPTION;
 }
 
+MAGICK_NATIVE_EXPORT Image *MagickImage_GuidedFilter(const Image *instance, const Image *guideImage, const double radius, const double epsilon, const size_t subsampling, ExceptionInfo **exception)
+{
+  Image
+    *image;
+
+  MAGICK_NATIVE_GET_EXCEPTION;
+  image = GuidedFilterImage(instance, guideImage, radius, epsilon, subsampling, exceptionInfo);
+  MAGICK_NATIVE_SET_EXCEPTION;
+  return image;
+}
+
 MAGICK_NATIVE_EXPORT void MagickImage_HaldClut(Image *instance, const Image *image, const size_t channels, ExceptionInfo **exception)
 {
   MAGICK_NATIVE_GET_EXCEPTION;
