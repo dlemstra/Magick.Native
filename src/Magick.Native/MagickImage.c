@@ -1995,6 +1995,13 @@ MAGICK_NATIVE_EXPORT void MagickImage_RangeThreshold(Image *instance, const doub
   MAGICK_NATIVE_SET_EXCEPTION;
 }
 
+MAGICK_NATIVE_EXPORT void MagickImage_Retinex(Image *instance, const double scale, const size_t numberScales, const double dynamic, const size_t level, ExceptionInfo **exception)
+{
+  MAGICK_NATIVE_GET_EXCEPTION;
+  RetinexImage(instance, scale, numberScales, dynamic, level, exceptionInfo);
+  MAGICK_NATIVE_SET_EXCEPTION;
+}
+
 MAGICK_NATIVE_EXPORT Image *MagickImage_ReadBlob(const ImageInfo *settings, const unsigned char *data, const size_t offset, const size_t length, ExceptionInfo **exception)
 {
   Image

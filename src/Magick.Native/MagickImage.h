@@ -389,6 +389,8 @@ MAGICK_NATIVE_EXPORT void MagickImage_RandomThreshold(Image *, const double, con
 
 MAGICK_NATIVE_EXPORT void MagickImage_RangeThreshold(Image *, const double, const double, const double, const double, ExceptionInfo **);
 
+MAGICK_NATIVE_EXPORT void MagickImage_Retinex(Image *, const double, const size_t, const double, const size_t, ExceptionInfo **);
+
 MAGICK_NATIVE_EXPORT Image *MagickImage_ReadBlob(const ImageInfo *, const unsigned char *, const size_t, const size_t, ExceptionInfo **);
 
 MAGICK_NATIVE_EXPORT Image *MagickImage_ReadFile(const ImageInfo *, ExceptionInfo **);
