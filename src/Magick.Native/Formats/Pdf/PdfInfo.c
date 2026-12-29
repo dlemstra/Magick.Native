@@ -11,12 +11,14 @@ MAGICK_NATIVE_EXPORT size_t PdfInfo_PageCount(const char *fileName, const char *
     command[MagickPathExtent],
     message[MagickPathExtent],
     path[MagickPathExtent],
+    *sanitize_filename,
     *sanitize_passphrase;
 
   MagickBooleanType
     status;
 
   sanitize_passphrase = SanitizeDelegateString(password);
+  sanitize_filename = SanitizeDelegateString(fileName);
 #if defined(MAGICKCORE_WINDOWS_SUPPORT)
   NTGhostscriptEXE(path, MagickPathExtent);
   (void) FormatLocaleString(command, MagickPathExtent,
@@ -26,8 +28,9 @@ MAGICK_NATIVE_EXPORT size_t PdfInfo_PageCount(const char *fileName, const char *
   (void) FormatLocaleString(command, MagickPathExtent,
     "'%s' -q -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dNODISPLAY --permit-file-read='%s' -sPDFPassword='%s' -c '(%s) (r) file runpdfbegin pdfpagecount = quit'",
 #endif
-    path, fileName, sanitize_passphrase, fileName);
+    path, sanitize_filename, sanitize_passphrase, sanitize_filename);
   sanitize_passphrase = DestroyString(sanitize_passphrase);
+  sanitize_filename = DestroyString(sanitize_filename);
 
   MAGICK_NATIVE_GET_EXCEPTION;
   *message = '\0';
